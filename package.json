@@ -1,7 +1,7 @@
 {
   "name": "@tamable/blog-kit",
-  "version": "0.2.0",
-  "description": "Everything a site needs to publish a blog from a Tamable workspace: the read API client, content mapping, feeds, redirects, webhook checks and a fake API for tests.",
+  "version": "0.3.0",
+  "description": "Everything a site needs to publish a blog from a Tamable workspace: the read API client, content mapping, feeds, redirects, webhook checks, newsletter signups and a fake API for tests.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,6 +19,14 @@
     "./webhook": {
       "types": "./dist/webhook.d.ts",
       "default": "./dist/webhook.js"
+    },
+    "./newsletter": {
+      "types": "./dist/newsletter.d.ts",
+      "default": "./dist/newsletter.js"
+    },
+    "./signup-form": {
+      "types": "./dist/signup-form.d.ts",
+      "default": "./dist/signup-form.js"
     },
     "./fake": {
       "types": "./dist/fake.d.ts",

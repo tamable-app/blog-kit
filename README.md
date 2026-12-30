@@ -1,6 +1,6 @@
 # @tamable/blog-kit
 
-The pieces every [Tamable](https://tamable.app) blog starter shares, whatever the framework: reading posts from Tamable's read API, turning them into what pages need, feeds, redirects, checking Tamable's deploy webhook, and a fake Tamable for builds and tests without a key.
+The pieces every [Tamable](https://tamable.app) blog starter shares, whatever the framework: reading posts from Tamable's read API, turning them into what pages need, feeds, redirects, checking Tamable's deploy webhook, newsletter signups, and a fake Tamable for builds and tests without a key.
 
 The starters built on it:
 
@@ -8,7 +8,7 @@ The starters built on it:
 - [tamable-app/next-blog](https://github.com/tamable-app/next-blog)
 - [tamable-app/astro-blog](https://github.com/tamable-app/astro-blog)
 
-It runs on the server only (Node 22 or newer). Your read key must never reach browser code.
+It runs on the server only (Node 22 or newer), except `@tamable/blog-kit/signup-form`, which is for the browser. Your read key must never reach browser code.
 
 ```sh
 npm install @tamable/blog-kit
@@ -93,6 +93,38 @@ return Response.json(reply.body, { status: reply.status })
 const check = checkWebhook({ rawBody, signature, secret })
 if (check.kind === 'changed') revalidate()
 ```
+
+## Signups for posts by email
+
+When a writer turns on signups for a site in Tamable, readers can ask for its posts by email. The form posts to a route on your own blog, which passes it to Tamable with the read key. Tamable emails the reader a link to confirm, and hosts the pages for confirming and unsubscribing. It needs a server, so a fully static site can't use it.
+
+The route takes and gives web `Request` and `Response` objects:
+
+```ts
+import { newsletterRoute } from '@tamable/blog-kit/newsletter'
+
+export const { GET, POST } = newsletterRoute({ apiUrl, readKey: process.env.TAMABLE_READ_KEY ?? '' })
+```
+
+`GET` says whether signups are open (asked of Tamable at most once a minute), so the form comes and goes without a rebuild. `POST` drops what scripts send (a hidden field, and forms sent within two seconds), and passes on the visitor's IP address, which Tamable uses to limit one visitor's signups.
+
+That address is the last entry of `X-Forwarded-For`, the one the proxy in front of your site adds. Behind a CDN that entry is the CDN's own address, so name the header it writes instead: `newsletterRoute({ ..., ipHeader: 'cf-connecting-ip' })` for Cloudflare, `x-nf-client-connection-ip` for Netlify. Only name a header your host always sets, since a visitor can send any other.
+
+In the browser, `@tamable/blog-kit/signup-form` does the talking and you draw the form:
+
+```ts
+import { createSignupForm, SIGNUP_MESSAGES } from '@tamable/blog-kit/signup-form'
+
+const signup = createSignupForm('/api/newsletter')
+
+if (await signup.load()) form.hidden = false // call it when the page opens
+const outcome = await signup.submit({ email, website }) // sent, invalid, busy, closed or failed
+message.textContent = SIGNUP_MESSAGES[outcome]
+```
+
+`website` is the hidden field: put an input people can't see or tab to in the form, and send whatever it holds.
+
+The client has both calls too: `client.signupsOpen()` and `client.signUp({ email, page, ip })`.
 
 ## A fake Tamable
 
