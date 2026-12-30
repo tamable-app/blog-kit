@@ -130,20 +130,25 @@ describe('a signup', () => {
 })
 
 describe('the visitor\'s address', () => {
-  const ip = (headers: Record<string, string>) => visitorIp(new Headers(headers))
+  const ip = (headers: Record<string, string>, header?: string) => visitorIp(new Headers(headers), header)
 
-  it('comes from the proxy in front, never from what the visitor sent', () => {
+  it('is what the proxy in front added, not what the visitor sent', () => {
     expect(ip({ 'x-forwarded-for': '9.9.9.9, 203.0.113.9' })).toBe('203.0.113.9')
-    expect(ip({ 'x-real-ip': '203.0.113.9', 'x-forwarded-for': '9.9.9.9' })).toBe('203.0.113.9')
-    expect(ip({ 'cf-connecting-ip': '2001:db8::1', 'x-real-ip': '172.68.0.1' })).toBe('2001:db8::1')
-    expect(ip({ 'x-real-ip': '::ffff:203.0.113.9' })).toBe('203.0.113.9')
+    expect(ip({ 'x-forwarded-for': '::ffff:203.0.113.9' })).toBe('203.0.113.9')
+  })
+
+  it('comes only from the header the site names', () => {
+    const forged = { 'cf-connecting-ip': '9.9.9.9', 'x-real-ip': '9.9.9.9', 'x-forwarded-for': '203.0.113.9' }
+    expect(ip(forged)).toBe('203.0.113.9')
+    expect(ip({ 'cf-connecting-ip': '2001:db8::1', 'x-forwarded-for': '1.2.3.4, 172.68.0.1' }, 'cf-connecting-ip')).toBe('2001:db8::1')
+    expect(ip({ 'x-forwarded-for': '203.0.113.9' }, 'cf-connecting-ip')).toBeUndefined()
   })
 
   it('is left out when it is missing, made up or inside a network', () => {
     expect(ip({})).toBeUndefined()
-    expect(ip({ 'x-real-ip': 'nope' })).toBeUndefined()
-    expect(ip({ 'x-real-ip': '127.0.0.1', 'x-forwarded-for': '10.0.0.4' })).toBeUndefined()
-    expect(ip({ 'x-real-ip': 'fd00::1' })).toBeUndefined()
+    expect(ip({ 'x-forwarded-for': 'nope' })).toBeUndefined()
+    expect(ip({ 'x-forwarded-for': '127.0.0.1' })).toBeUndefined()
+    expect(ip({ 'x-forwarded-for': 'fd00::1' })).toBeUndefined()
   })
 })
 

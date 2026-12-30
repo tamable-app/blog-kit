@@ -8,6 +8,8 @@ export type SignupStatus = SignupResult | 'stale' | 'failed'
 export interface NewsletterOptions {
   apiUrl: string
   readKey: string
+  /** The header your host or CDN puts the visitor's address in, when it isn't the last entry of `x-forwarded-for`. */
+  ipHeader?: string
   fetch?: typeof fetch
   now?: () => number
 }
@@ -63,7 +65,7 @@ export function newsletterRoute(options: NewsletterOptions) {
     if (age === null || age < MIN_AGE_MS || age > MAX_AGE_MS) return 'stale'
 
     try {
-      return await client.signUp({ email: form.email.trim(), page: pageAddress(form.page), ip: visitorIp(request.headers) })
+      return await client.signUp({ email: form.email.trim(), page: pageAddress(form.page), ip: visitorIp(request.headers, options.ipHeader || undefined) })
     }
     catch {
       return 'failed'
@@ -86,19 +88,13 @@ export function newsletterRoute(options: NewsletterOptions) {
 }
 
 /**
- * The visitor's address as the host or proxy in front of the site reports it. Undefined when nothing does, or when it's
- * an address inside a network, which would count every visitor as one. On a host that doesn't set these, a visitor can make one up: that only gets
- * them past the limit per visitor, not Tamable's limits per address and per site.
+ * The visitor's address, from the one header the proxy in front of the site writes: a visitor can send any other. Only
+ * its last entry counts, since each proxy adds the address it saw at the end. Undefined when there's none, or when it's
+ * an address inside a network, which would count every visitor as one.
  */
-export function visitorIp(headers: Headers): string | undefined {
-  const reported = [
-    headers.get('cf-connecting-ip'),
-    headers.get('x-nf-client-connection-ip'),
-    headers.get('x-real-ip'),
-    // Each proxy adds the address it saw at the end; what comes before it, the visitor can make up.
-    headers.get('x-forwarded-for')?.split(',').at(-1),
-  ]
-  return reported.map(ip => ip?.trim().replace(/^::ffff:(?=\d+\.)/i, '')).find(ip => ip && isIP(ip) && !isPrivate(ip))
+export function visitorIp(headers: Headers, header = 'x-forwarded-for'): string | undefined {
+  const ip = headers.get(header)?.split(',').at(-1)?.trim().replace(/^::ffff:(?=\d+\.)/i, '')
+  return ip && isIP(ip) && !isPrivate(ip) ? ip : undefined
 }
 
 function isPrivate(ip: string): boolean {

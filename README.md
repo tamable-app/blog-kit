@@ -106,7 +106,9 @@ import { newsletterRoute } from '@tamable/blog-kit/newsletter'
 export const { GET, POST } = newsletterRoute({ apiUrl, readKey: process.env.TAMABLE_READ_KEY ?? '' })
 ```
 
-`GET` says whether signups are open (asked of Tamable at most once a minute), so the form comes and goes without a rebuild. `POST` drops what scripts send (a hidden field, and forms sent within two seconds), and passes on the visitor's IP address from the proxy in front of your site, which Tamable uses to limit one visitor's signups.
+`GET` says whether signups are open (asked of Tamable at most once a minute), so the form comes and goes without a rebuild. `POST` drops what scripts send (a hidden field, and forms sent within two seconds), and passes on the visitor's IP address, which Tamable uses to limit one visitor's signups.
+
+That address is the last entry of `X-Forwarded-For`, the one the proxy in front of your site adds. Behind a CDN that entry is the CDN's own address, so name the header it writes instead: `newsletterRoute({ ..., ipHeader: 'cf-connecting-ip' })` for Cloudflare, `x-nf-client-connection-ip` for Netlify. Only name a header your host always sets, since a visitor can send any other.
 
 In the browser, `@tamable/blog-kit/signup-form` does the talking and you draw the form:
 
